@@ -113,7 +113,11 @@ fazem depois é do projeto que o lançou. Dez metros entre `base_link`s são 6,4
 entre um trator de 3,6 m e o seguinte.
 
 Um só `/clock` serve o comboio inteiro: o `convoy.launch.py` sobe uma única ponte, `bridge_clock`,
-e as pontes de cada veículo ficam sem o relógio (`clock=False`).
+e as pontes de cada veículo ficam sem o relógio (`clock=False`). Ela sobe só quando o
+`create` do líder termina. Subindo junto com o servidor do Gazebo, às vezes perdia o anúncio do
+`/clock` no gz-transport: o Gazebo simulava, a ponte existia no ROS e nenhum relógio atravessava.
+Em partidas seguidas sem tela, foram 2 travas em 16 partidas com a ponte subindo junto com o
+servidor e 0 em 30 com ela subindo depois do líder.
 
 Duas coisas fazem cinco veículos num mundo funcionarem, e as duas valem ser conhecidas antes de
 criar um sexto:
