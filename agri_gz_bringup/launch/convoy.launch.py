@@ -104,7 +104,9 @@ def launch_setup(context, *args, **kwargs):
                        arg("follower_prefix"), arg("leader_name"))
 
     # O relógio vem de uma ponte só, e não de uma por veículo: com cinco pontes, todo nó
-    # receberia cinco cópias de cada passo de física.
+    # receberia cinco cópias de cada passo de física. Ela sobe quando o líder termina de nascer:
+    # subindo junto com o servidor, às vezes perdia o anúncio do /clock no gz-transport e ficava
+    # surda a partida inteira. Na saída do `create` do líder, o servidor já está de pé.
     clock_bridge = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
@@ -114,7 +116,7 @@ def launch_setup(context, *args, **kwargs):
         output="screen",
     )
 
-    nodes = [*egl_actions(gui), *shared_memory_actions(), gz_sim, clock_bridge]
+    nodes = [*egl_actions(gui), *shared_memory_actions(), gz_sim]
     previous = None
     for n, vehicle in enumerate(line):
         actions = vehicle_nodes(
@@ -126,6 +128,9 @@ def launch_setup(context, *args, **kwargs):
             sensor_profile=sensor_profile, clock=False,
         )
         nodes += sequential_spawn(actions, previous)
+        if previous is None:
+            nodes.append(RegisterEventHandler(OnProcessExit(
+                target_action=spawn_node(actions), on_exit=[clock_bridge])))
         previous = spawn_node(actions)
     return nodes
 
