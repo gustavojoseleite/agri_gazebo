@@ -884,6 +884,33 @@ Entre as duas medidas mudaram três coisas: um só `/clock` para o comboio (em v
 relógio por veículo), a distorção da câmera em ponto fixo no `camera_distortion` e o corte das
 câmeras em 60 m (`camera_far`). O resto do comportamento ficou igual.
 
+**CPU por processo.** Com `--cpu`, o script também imprime quantos núcleos cada processo ocupou na
+janela medida, somados por nome (os cinco `sensors` do comboio viram uma linha):
+
+```bash
+ros2 run agri_gz_bringup measure_rtf.py --cpu --seconds 120
+```
+
+Medido em 2026-11-29 no i5-9600K (6 núcleos) com a RTX 3060, com o mesmo comboio, três execuções
+de 120 s antes e depois de mudar o processo `sensors` (`agri_sensor_degradation`):
+
+| | `sensors` (núcleos) | `gz sim` (núcleos) | total (de 6) | RTF |
+|---|---|---|---|---|
+| antes, média | 1,78 | 1,25 | 5,08 | 0,578 |
+| antes, execuções | 1,78; 1,74; 1,83 | 1,23; 1,23; 1,28 | 5,08; 4,97; 5,20 | 0,580; 0,562; 0,593 |
+| depois, média | **0,67** | 1,54 | 4,85 | **0,733** |
+| depois, execuções | 0,67; 0,66; 0,67 | 1,53; 1,53; 1,57 | 4,83; 4,82; 4,91 | 0,728; 0,727; 0,743 |
+
+Duas mudanças, e só uma delas contou. A primeira tirou o timer de 10 ms que cada nó de sensor
+mantinha para soltar as mensagens retidas pelo atraso (`delay`): agora o nó arma um timer só
+quando há mensagem retida, para a hora devida dela. Sozinha, numa medida anterior com o mesmo
+comando, ela não mudou a CPU do processo. Perfilado isolado, o processo gastava o tempo no
+executor padrão do rclpy, que refaz o conjunto de espera a cada acordada; com a IMU a 100 Hz e a
+odometria a 75 Hz por veículo, isso era quase tudo. A segunda troca esse executor pelo
+`EventsExecutor` (`rclpy.experimental`): o processo cai 63% e a simulação anda 27% mais rápido.
+O `gz sim` e os demais nós sobem junto porque o mesmo trabalho por segundo simulado cabe em menos
+segundos de relógio.
+
 ## Validação a 40 km/h
 
 O `validate_physics` mede, sem tela, se o `autonomous_tractor` e a `pickup` andam, curvam e freiam

@@ -7,7 +7,7 @@ import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import PoseStamped
 from rcl_interfaces.msg import FloatingPointRange, ParameterDescriptor, SetParametersResult
-from rclpy.executors import SingleThreadedExecutor
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
@@ -236,25 +236,49 @@ class SensorNode(Node):
         self.degradation = DegradationParameters(self, sensor)
         self.create_subscription(sensor.msg_type, sensor.input_topic, self._on_message,
                                  qos_profile_sensor_data)
-        self.create_timer(0.01, self._release)
+        self._release_timer = None
+
+    def _schedule(self):
+        """Arma o timer para a hora devida da primeira mensagem retida, se houver."""
+        if self._release_timer is not None:
+            return
+        due = self.sensor.next_release()
+        if due is None:
+            return
+        now = self.get_clock().now().nanoseconds * 1e-9
+        self._release_timer = self.create_timer(max(due - now, 0.001), self._release)
 
     def _release(self):
         """Publica as mensagens que o atraso reteve e cuja hora chegou."""
+        if self._release_timer is not None:
+            self.destroy_timer(self._release_timer)
+            self._release_timer = None
         now = self.get_clock().now().nanoseconds * 1e-9
         for msg in self.sensor.release(now):
             self._publisher.publish(msg)
+        self._schedule()
 
     def _on_message(self, msg):
         result = self.degradation.apply(msg)
         if result is not None:
             self._publisher.publish(result)
+        self._schedule()
+
+
+def make_executor():
+    """Cria o executor do processo `sensors`.
+
+    O `EventsExecutor` evita refazer o conjunto de espera a cada acordada, que era o custo
+    dominante do executor padrão sob IMU, odometria, GNSS e /clock em alta taxa.
+    """
+    return EventsExecutor()
 
 
 def main(args=None):
     """Sobe os nós `gnss`, `imu` e `odometry` num só processo."""
     rclpy.init(args=args)
     nodes = [SensorNode(GnssSensor()), SensorNode(ImuSensor()), SensorNode(OdometrySensor())]
-    executor = SingleThreadedExecutor()
+    executor = make_executor()
     for node in nodes:
         executor.add_node(node)
     try:

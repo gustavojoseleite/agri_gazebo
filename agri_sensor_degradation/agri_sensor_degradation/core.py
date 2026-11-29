@@ -212,6 +212,10 @@ class SensorBase:
         self._queue = [item for item in self._queue if item[0] > t]
         return [out for _, out in due]
 
+    def next_release(self):
+        """Menor hora devida entre as mensagens retidas, ou None se a fila está vazia."""
+        return min((item[0] for item in self._queue), default=None)
+
     def _frozen_values(self, msg):
         if self._last_values is None:
             source = self._last_msg if self._last_msg is not None else msg
