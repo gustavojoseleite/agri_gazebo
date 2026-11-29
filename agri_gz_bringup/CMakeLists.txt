@@ -34,6 +34,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_docs_environment test/test_docs_environment.py)
   ament_add_pytest_test(test_cpu test/test_cpu.py)
   ament_add_pytest_test(test_docs_rtf_cpu test/test_docs_rtf_cpu.py)
+  ament_add_pytest_test(test_camera_executor test/test_camera_executor.py)
 endif()
 
 ament_package()

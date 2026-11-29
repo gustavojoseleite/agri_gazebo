@@ -10,6 +10,7 @@ perdida simplesmente não é publicada.
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
@@ -66,7 +67,8 @@ def main(args=None):
     rclpy.init(args=args)
     node = CameraDistortion()
     try:
-        rclpy.spin(node)
+        # O executor padrão refaz o conjunto de espera a cada acordada; este não.
+        rclpy.spin(node, executor=EventsExecutor())
     except KeyboardInterrupt:
         pass
     finally:
